@@ -1,5 +1,21 @@
 # LoopMap 的 TUM RGB-D 数据处理与 LoRA 实验
 
+## 三维重建演示
+
+以下两段录屏记录了早期实验，采集时间早于官方权重接入。展示内容用于观察点云几何和视角变化，不能据此判断 LoRA 微调收益。
+
+### 室内场景
+
+[![室内点云的多视角浏览](docs/demos/indoor.webp)](docs/demos/indoor.mp4)
+
+[查看或下载室内重建 MP4 · 21 秒](docs/demos/indoor.mp4) · 旋转视角，观察桌面、床架、窗户的相对位置和遮挡区域的点云缺口。
+
+### 桌面场景
+
+[![桌面彩色点云与 LoopMap 实验界面切换](docs/demos/desk.webp)](docs/demos/desk.mp4)
+
+[查看或下载桌面重建 MP4 · 14.5 秒](docs/demos/desk.mp4) · 先展示 VGGT 桌面点云，约第 5 秒切换到 LoopMap 实验界面，随后回到 VGGT 视图。两段结果的观察视角不同。
+
 这里保存个人实验脚本，不含 LoopMap 模型源码、权重、数据集、依赖 wheel 或云实例凭据。初始模型由 VGGT-Ω 迁移并做融合层适配。未提供官方训练结果或完整云端训练结论。
 
 | 文件 | 作用 |
