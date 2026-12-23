@@ -1,0 +1,8 @@
+numpy>=1.26,<3
+einops>=0.8,<1
+pillow>=10
+safetensors>=0.5,<1
+opencv-python-headless>=4.10
+scipy>=1.13
+huggingface_hub>=0.30,<3
+tensorboard>=2.18,<3
