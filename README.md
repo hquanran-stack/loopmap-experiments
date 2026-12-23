@@ -1,24 +1,10 @@
-# LoopMap 的 TUM RGB-D 数据处理与 LoRA 实验
+# LoopMap LoRA 微调实验
 
-## 三维重建演示
+使用 TUM RGB-D 序列微调 LoopMap。训练从 VGGT-Ω 迁移并经过融合层适配的权重开始，冻结主干参数，更新注意力层的 LoRA 参数和特征融合层。
 
-室内重建演示使用 LoopMap 官方预训练权重，在 Windows 上运行。
+**验证进度**　已在 RTX 4060 Laptop GPU 上完成 4 视图、2 步训练和权重合并测试，并用 8 视图跑通单步更新。完整训练后的重建质量仍待评估。
 
-### 室内场景
-
-[![室内点云的多视角浏览](docs/demos/indoor.webp)](docs/demos/indoor.mp4)
-
-[查看或下载室内重建 MP4 · 21 秒](docs/demos/indoor.mp4) · 旋转视角，观察桌面、床架、窗户的相对位置和遮挡区域的点云缺口。
-
-### 桌面场景
-
-[![桌面彩色点云与 LoopMap 实验界面切换](docs/demos/desk.webp)](docs/demos/desk.mp4)
-
-[查看或下载桌面重建 MP4 · 14.5 秒](docs/demos/desk.mp4) · 先展示 VGGT 桌面点云，约第 5 秒切换到 LoopMap 实验界面，随后回到 VGGT 视图。两段结果的观察视角不同。
-
-## LoRA 微调实验（Linux）
-
-训练脚本使用由 VGGT-Ω 迁移并做过融合层适配的初始模型。仓库不含权重和训练数据。
+## 脚本说明
 
 | 文件 | 作用 |
 |---|---|
@@ -26,6 +12,11 @@
 | `adapter.py`、`train.py` | LoRA 模块、训练和验证 |
 | `lora.sh`、`cloud16.sh`、`run.sh` | 8 视图、16 视图与全参数实验入口 |
 | `export_lora.py` | 将适配器合并到指定基础权重 |
+
+仓库不含模型权重、数据集和离线依赖。使用前请准备好 [LoopMap 源码](https://github.com/facebookresearch/loopmap/tree/c9000a8307def5920f118fdb3dc70438f164d3f6) 和实验所需文件。
+
+<details>
+<summary>展开查看离线训练包的使用说明和实验配置</summary>
 
 ## 如何恢复实验环境
 
@@ -84,3 +75,5 @@ PYTHONPATH="$PWD/.deps" python export_lora.py results/lora --which best
 - 每次随机采样 2 至 8 视图，K 取 2、3 或 4，前几轮隐状态停止梯度，仅最后一轮反向。训练采用 AdamW、梯度检查点、BF16 编码与聚合、FP32 几何解码，累积两次梯度，裁剪范数 1。验证用固定 4 个窗口对比 K=1、2、4，按 K=4 综合验证损失选权重。该实验未复刻论文内部数据、优化器组合及分布式规模。
 - LoRA 插入最后四对帧内与跨帧注意力的 QKV 及输出投影，rank 8，alpha 16，峰值学习率 5e-5，融合层 1e-5。主干原始参数和预测头冻结。全参数对照的图像编码器 5e-7，融合层 1e-5，其余 1e-6。两种模式都使用预热和余弦衰减。
 - 训练脚本仅写本地日志，不会自动创建实例或关闭云机。自定义训练参数时，train、resume 和 test 需一致。只加载自己保存的断点。
+
+</details>
