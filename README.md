@@ -15,6 +15,40 @@
 
 仓库不含模型权重、数据集和离线依赖。使用前请准备好 [LoopMap 源码](https://github.com/facebookresearch/loopmap/tree/c9000a8307def5920f118fdb3dc70438f164d3f6) 和实验所需文件。
 
+## 用官方权重重建视频
+
+`video_demo.py` 在本地提供中文 Gradio 界面，调用上游 Gradio 演示的关键帧 SLAM 和三维查看器。此入口独立于下方的 LoRA 训练流程，无需 TUM、私人离线包或 `setup.sh`。请从 [facebook/loopmap](https://huggingface.co/facebook/loopmap) 获取官方 `model.safetensors`，遵守模型许可。官方模型的重建结果不能用于证明 LoRA 微调效果。
+
+在仓库根目录执行以下命令。示例使用 Python 3.12 和 CUDA 12.8，其他平台请按本机环境选择 PyTorch。演示依赖上游仓库中的 `demo/` 和 `assets/`，请保留指定版本的源码目录。
+
+```bash
+git clone --no-checkout https://github.com/facebookresearch/loopmap.git third_party/loopmap
+git -C third_party/loopmap checkout --detach c9000a8307def5920f118fdb3dc70438f164d3f6
+python3.12 -m venv work/demo-env
+source work/demo-env/bin/activate
+python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -e 'third_party/loopmap[demo]' 'gradio>=6,<7'
+# 可选。安装后浏览器从本机加载 Three.js，否则使用官方查看器的 jsDelivr 地址。
+npm install --prefix work/viewer --ignore-scripts three@0.170.0
+```
+
+把下方路径替换为实际权重位置。已有环境时只需运行第一条命令，打开 <http://127.0.0.1:7860>。上传一段视频并点击“开始重建”，或用“本地重建记录”切换已有场景。
+
+```bash
+work/demo-env/bin/python video_demo.py --checkpoint /path/to/model.safetensors
+# 也可按顺序处理多个文件，完成后退出。去掉 --batch-only 可在完成后启动网页。
+work/demo-env/bin/python video_demo.py --checkpoint /path/to/model.safetensors \
+    --batch-only --frames 60 --steps 16 --long-side 320 first.mp4 second.mp4
+```
+
+每个视频会在 `results/gradio/run_*/` 下单独保存输入副本和结果。子目录 `slam/` 包含彩色点云与相机轨迹场景（GLB）、关键帧深度和位姿（`K_stop.npz`）、全帧轨迹（NPZ 和 TUM）及 `summary.json`。这些目录由 Git 忽略。网页仅监听本机，停止服务后结果仍保留。
+
+点击 **Overview** 查看整体布局，调大 **Camera size** 显示相机和轨迹。下方的关键帧预览使用相同色标显示本次重建的采样深度，近处亮、远处暗。不同视频的颜色不能直接比较距离。
+
+本机使用 RTX 5060 8 GB、PyTorch 2.9.1+cu128 和 Gradio 6.34.0 测试，两段室内视频在 320 × 176 分辨率下分别用 59 和 60 个关键帧完成重建。较长视频将上限调至 80 后选中 78 帧，PyTorch 分配显存峰值为 6.06 GiB。上限为 96 时遇到 CUDA 解码错误，网页默认上限为 60。这些记录仅验证推理流程，未与真值比较。
+
+关键帧均匀覆盖首尾，实际数量可能小于上限。模型只重建关键帧，其他帧的相机位姿由插值得到。场景使用相对尺度。快速转动、近距离遮挡和缺少纹理的区域可能产生重影或错位。显存不足时先降低关键帧上限，必要时用较小的 `--long-side`（16 的正整数倍）重启。
+
 <details>
 <summary>展开查看离线训练包的使用说明和实验配置</summary>
 
