@@ -14,6 +14,8 @@ import gradio as gr
 import numpy as np
 import torch
 
+from floor_alignment import level_scene
+
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "results/gradio"
 THREE = ROOT / "work/viewer/node_modules/three"
@@ -51,6 +53,7 @@ def reconstruct(video, frames, steps):
         filter_edges=True,
     )
     print(result[3], flush=True)
+    level_scene(Path(result[2]))
     if demo.ARGS.device == "cuda":
         print(
             f"Peak allocated: {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB",
@@ -109,7 +112,8 @@ def show(run_id):
         raise gr.Error("请选择已完成的重建")
     folder = OUTPUT / run_id / "slam"
     info = json.loads((folder / "summary.json").read_text())
-    glb = next(folder.glob("scene_*.glb"))
+    original = next(folder.glob("scene_*.glb"))
+    glb = level_scene(original)
     step = info["stop_step"]
     viewer = demo.viewer_html([(step, f"K = {step}", glb)], 0)
     h, w = info["resolution_hw"]
@@ -117,12 +121,20 @@ def show(run_id):
         f"**{info['num_keyframes']}** 个关键帧 / {info['num_frames']} 帧　"
         f"**{w} × {h}**　迭代 **{step}** 次　推理 **{info['seconds']:.1f}** 秒"
     )
-    files = {
-        "三维场景 GLB": glb,
-        "关键帧 NPZ": folder / "K_stop.npz",
-        "完整轨迹 NPZ": folder / "trajectory.npz",
-        "轨迹 TUM": folder / "trajectory_tum.txt",
-    }
+    files = {}
+    if glb != original:
+        stats += "　**地面已调平**"
+        files["调平场景 GLB"] = glb
+    else:
+        stats += "　未检测到可靠地面，显示原始场景"
+    files.update(
+        {
+            "原始场景 GLB": original,
+            "原始关键帧 NPZ": folder / "K_stop.npz",
+            "原始轨迹 NPZ": folder / "trajectory.npz",
+            "原始轨迹 TUM": folder / "trajectory_tum.txt",
+        }
+    )
     links = "　 · 　".join(
         f'<a download href="/gradio_api/file={quote(str(path))}">{label}</a>'
         for label, path in files.items()
@@ -194,6 +206,8 @@ def serve(port):
     # first camera. Keep both overlays behind the same slider.
     demo.VIEWER_TEMPLATE = (
         demo.VIEWER_TEMPLATE.replace('stored("pointSize", 2)', 'stored("pointSize", 4)')
+        # Keep the horizon level even when the source camera was rolled.
+        .replace("camera.up.copy(up);", "camera.up.set(0, 1, 0);")
         .replace('stored("cameraSize", 1)', 'stored("cameraSize", 0)')
         .replace(
             "for (const c of pass.cameras)",
